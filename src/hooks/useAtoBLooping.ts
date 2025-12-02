@@ -53,7 +53,6 @@ const useAtoBLooping = () => {
         .then((audioBuffer) => {
           audioBufferRef.current = audioBuffer;
           setAudioDuration(audioBuffer.duration);
-          setBPoint(audioBuffer.duration);
         })
         .catch((error) => console.error("Failed to decode audio data:", error));
 
@@ -86,6 +85,7 @@ const useAtoBLooping = () => {
   };
 
   const updateBPoint = (newBPoint: number, filename: string) => {
+    console.log("updateBPoint called with newBPoint:", newBPoint);
     setBPoint(newBPoint);
 
     const timestampCacheText = localStorage.getItem(
@@ -139,11 +139,11 @@ const useAtoBLooping = () => {
 
       sourceNode.onended = () => {
         if (currentSourceNodeRef.current === sourceNode) {
-          console.log(`Looped back from ${endTime} to ${startTime}`);
           const { a, b } = loopPointsRef.current;
           if (!a || !b) {
             return;
           }
+          console.log(`Looping back from ${b} to ${a}`);
           startPreciseLoopSegment(a, b);
         }
       };
@@ -155,6 +155,7 @@ const useAtoBLooping = () => {
   );
 
   useEffect(() => {
+    console.log("Updating loopPointsRef.");
     loopPointsRef.current = { a: aPoint, b: bPoint };
   }, [aPoint, bPoint]);
 
@@ -175,8 +176,11 @@ const useAtoBLooping = () => {
       currentSourceNodeRef.current = null;
       setIsPlaying(false);
     } else {
+      console.log("bPoint", bPoint);
       const endTime = bPoint ?? audioDuration;
-      console.log("Playing.");
+      console.log("Playing from start. endTime:", endTime);
+      // HACK: For loop testing.
+      // startPreciseLoopSegment(200, endTime);
       startPreciseLoopSegment(0, endTime);
     }
   }, [aPoint, bPoint, startPreciseLoopSegment]);

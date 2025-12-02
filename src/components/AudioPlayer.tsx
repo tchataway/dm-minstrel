@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { timestampToSeconds } from "../utils/timestamp";
+import { secondsToTimestamp, timestampToSeconds } from "../utils/timestamp";
 import useAtoBLooping from "../hooks/useAtoBLooping";
 
 const AudioPlayer = () => {
@@ -19,6 +19,11 @@ const AudioPlayer = () => {
   } = useAtoBLooping();
   const [seekPoint, setSeekPoint] = useState<number | undefined>(undefined);
 
+  interface TimestampsForFile {
+    aPoint?: number;
+    bPoint?: number;
+  }
+
   const loadABPointsFromLocalStorage = (filename: string) => {
     // TODO: Write localstorage wrapper class.
     const timestampCacheText = localStorage.getItem(
@@ -31,7 +36,8 @@ const AudioPlayer = () => {
 
     const timestampCache = JSON.parse(timestampCacheText);
 
-    const timestampsForFile = timestampCache[filename];
+    const timestampsForFile: TimestampsForFile | undefined =
+      timestampCache[filename];
 
     if (!timestampsForFile) {
       return;
@@ -44,6 +50,7 @@ const AudioPlayer = () => {
       timestampsForFile.aPoint === undefined ? 0 : timestampsForFile.aPoint,
       filename
     );
+    console.log("timestampsForFile.bPoint", timestampsForFile.bPoint);
     updateBPoint(
       timestampsForFile.bPoint === undefined
         ? currentAudioDuration
@@ -57,12 +64,15 @@ const AudioPlayer = () => {
 
     // Update UI.
     if (timestampsForFile.aPoint !== undefined) {
-      // TODO: Convert back into minutes and seconds.
-      aPointInputRef.current.value = timestampsForFile.aPoint;
+      aPointInputRef.current.value = secondsToTimestamp(
+        timestampsForFile.aPoint
+      );
     }
 
     if (timestampsForFile.bPoint !== undefined) {
-      bPointInputRef.current.value = timestampsForFile.bPoint;
+      bPointInputRef.current.value = secondsToTimestamp(
+        timestampsForFile.bPoint
+      );
     }
   };
 
