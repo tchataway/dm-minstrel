@@ -3,13 +3,68 @@ import { timestampToSeconds } from "../utils/timestamp";
 import useAtoBLooping from "../hooks/useAtoBLooping";
 
 const AudioPlayer = () => {
+  const aPointInputRef = useRef<HTMLInputElement | null>(null);
+  const bPointInputRef = useRef<HTMLInputElement | null>(null);
+  const [audioFilename, setAudioFilename] = useState<string | undefined>();
   const [audioFilePath, setAudioFilePath] = useState<string | undefined>(
     undefined
   );
-  const audioRef = useRef<HTMLMediaElement>(null);
-  const { isPlaying, handlePlayPause, setAPoint, setBPoint, setAudioFileUrl } =
-    useAtoBLooping();
+  const {
+    isPlaying,
+    currentAudioDuration,
+    handlePlayPause,
+    updateAPoint,
+    updateBPoint,
+    setAudioFileUrl,
+  } = useAtoBLooping();
   const [seekPoint, setSeekPoint] = useState<number | undefined>(undefined);
+
+  const loadABPointsFromLocalStorage = (filename: string) => {
+    // TODO: Write localstorage wrapper class.
+    const timestampCacheText = localStorage.getItem(
+      "dmMinstrel_timestampCache"
+    );
+
+    if (!timestampCacheText) {
+      return;
+    }
+
+    const timestampCache = JSON.parse(timestampCacheText);
+
+    const timestampsForFile = timestampCache[filename];
+
+    if (!timestampsForFile) {
+      return;
+    }
+
+    console.log("timestampsForFile", timestampsForFile);
+
+    // Update looping and localStorage.
+    updateAPoint(
+      timestampsForFile.aPoint === undefined ? 0 : timestampsForFile.aPoint,
+      filename
+    );
+    updateBPoint(
+      timestampsForFile.bPoint === undefined
+        ? currentAudioDuration
+        : timestampsForFile.bPoint,
+      filename
+    );
+
+    if (!aPointInputRef.current || !bPointInputRef.current) {
+      return;
+    }
+
+    // Update UI.
+    if (timestampsForFile.aPoint !== undefined) {
+      // TODO: Convert back into minutes and seconds.
+      aPointInputRef.current.value = timestampsForFile.aPoint;
+    }
+
+    if (timestampsForFile.bPoint !== undefined) {
+      bPointInputRef.current.value = timestampsForFile.bPoint;
+    }
+  };
 
   const handleAudioFileInputChange = (
     e: React.ChangeEvent<HTMLInputElement>
@@ -42,26 +97,40 @@ const AudioPlayer = () => {
     };
 
     reader.readAsArrayBuffer(newFile);
+    loadABPointsFromLocalStorage(newFile.name);
+    setAudioFilename(newFile.name);
   };
 
   const handleAChanged = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newValue = timestampToSeconds(e.target.value);
 
-    if (!newValue) {
+    if (newValue === undefined) {
       return;
     }
 
-    setAPoint(newValue);
+    if (!audioFilename) {
+      console.error("Cannot update A point without file loaded.");
+      return;
+    }
+
+    console.log("Updating A point, filename:", audioFilename);
+    updateAPoint(newValue, audioFilename);
   };
 
   const handleBChanged = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newValue = timestampToSeconds(e.target.value);
 
-    if (!newValue) {
+    if (newValue === undefined) {
       return;
     }
 
-    setBPoint(newValue);
+    if (!audioFilename) {
+      console.error("Cannot update B point without file loaded.");
+      return;
+    }
+
+    console.log("Updating B point, filename:", audioFilename);
+    updateBPoint(newValue, audioFilename);
   };
 
   // TODO: Implement seek, current time tracking,
@@ -81,6 +150,7 @@ const AudioPlayer = () => {
       <div>
         <label htmlFor="aPoint">A</label>
         <input
+          ref={aPointInputRef}
           type="text"
           name="aPoint"
           id="aPoint"
@@ -89,6 +159,7 @@ const AudioPlayer = () => {
         />
         <label htmlFor="bPoint">B</label>
         <input
+          ref={bPointInputRef}
           type="text"
           name="bPoint"
           id="bPoint"

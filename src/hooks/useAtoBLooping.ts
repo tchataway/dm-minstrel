@@ -46,6 +46,7 @@ const useAtoBLooping = () => {
         return;
       }
 
+      // TODO: Set loading flag in state.
       await fetch(audioFileUrl)
         .then((data) => data.arrayBuffer())
         .then((arrayBuffer) => audioContext.decodeAudioData(arrayBuffer))
@@ -61,6 +62,50 @@ const useAtoBLooping = () => {
 
     loadAndDecodeAudio(audioFileUrl);
   }, [audioFileUrl]);
+
+  const updateAPoint = (newAPoint: number, filename: string) => {
+    setAPoint(newAPoint);
+
+    const timestampCacheText = localStorage.getItem(
+      "dmMinstrel_timestampCache"
+    );
+    const timestampCache = timestampCacheText
+      ? JSON.parse(timestampCacheText)
+      : {};
+
+    if (!timestampCache[filename]) {
+      timestampCache[filename] = {};
+    }
+
+    timestampCache[filename].aPoint = newAPoint;
+
+    localStorage.setItem(
+      "dmMinstrel_timestampCache",
+      JSON.stringify(timestampCache)
+    );
+  };
+
+  const updateBPoint = (newBPoint: number, filename: string) => {
+    setBPoint(newBPoint);
+
+    const timestampCacheText = localStorage.getItem(
+      "dmMinstrel_timestampCache"
+    );
+    const timestampCache = timestampCacheText
+      ? JSON.parse(timestampCacheText)
+      : {};
+
+    if (!timestampCache[filename]) {
+      timestampCache[filename] = {};
+    }
+
+    timestampCache[filename].bPoint = newBPoint;
+
+    localStorage.setItem(
+      "dmMinstrel_timestampCache",
+      JSON.stringify(timestampCache)
+    );
+  };
 
   const startPreciseLoopSegment = useCallback(
     (startTime: number, endTime: number) => {
@@ -139,10 +184,11 @@ const useAtoBLooping = () => {
   return {
     isPlaying,
     currentSourceNodeRef,
+    currentAudioDuration: audioDuration,
     handlePlayPause,
     setAudioFileUrl,
-    setAPoint,
-    setBPoint,
+    updateAPoint,
+    updateBPoint,
   };
 };
 
