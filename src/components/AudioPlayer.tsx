@@ -1,14 +1,15 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { secondsToTimestamp, timestampToSeconds } from "../utils/timestamp";
 import useAtoBLooping from "../hooks/useAtoBLooping";
+import { useAudioFileContext } from "../contexts/AudioFileContext";
 
 const AudioPlayer = () => {
   const aPointInputRef = useRef<HTMLInputElement | null>(null);
   const bPointInputRef = useRef<HTMLInputElement | null>(null);
   const [audioFilename, setAudioFilename] = useState<string | undefined>();
-  const [audioFilePath, setAudioFilePath] = useState<string | undefined>(
+  /* const [audioFilePath, setAudioFilePath] = useState<string | undefined>(
     undefined
-  );
+  ); */
   const {
     isPlaying,
     currentAudioDuration,
@@ -17,12 +18,39 @@ const AudioPlayer = () => {
     updateBPoint,
     setAudioFileUrl,
   } = useAtoBLooping();
+  const { audioFilePath } = useAudioFileContext();
   const [seekPoint, setSeekPoint] = useState<number | undefined>(undefined);
 
   interface TimestampsForFile {
     aPoint?: number;
     bPoint?: number;
   }
+
+  useEffect(() => {
+    if (!audioFilePath) {
+      return;
+    }
+
+    const loadAudioFileFromOpfs = async () => {
+      const audioFile = await navigator.storage
+        .getDirectory()
+        .then((rootDirectory) => rootDirectory.getFileHandle(audioFilePath))
+        .then((fileHandle) => fileHandle.getFile());
+
+      const fileUrl = URL.createObjectURL(audioFile);
+
+      // Revoke old URL first.
+      if (audioFilePath) {
+        URL.revokeObjectURL(audioFilePath);
+      }
+
+      setAudioFileUrl(fileUrl);
+      loadABPointsFromLocalStorage(audioFile.name);
+      setAudioFilename(audioFile.name);
+    };
+
+    loadAudioFileFromOpfs();
+  }, [audioFilePath]);
 
   const loadABPointsFromLocalStorage = (filename: string) => {
     // TODO: Write localstorage wrapper class.
@@ -76,7 +104,7 @@ const AudioPlayer = () => {
     }
   };
 
-  const handleAudioFileInputChange = (
+  const handleAudioFileInputChange = async (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     if (!e.target.files || e.target.files.length === 0) {
@@ -86,7 +114,7 @@ const AudioPlayer = () => {
     const newFile = e.target.files[0];
     const reader = new FileReader();
 
-    reader.onloadend = () => {
+    reader.onloadend = async () => {
       const arrayBuffer = reader.result;
 
       if (!arrayBuffer) {
@@ -102,7 +130,18 @@ const AudioPlayer = () => {
         URL.revokeObjectURL(audioFilePath);
       }
 
-      setAudioFilePath(fileUrl);
+      // Copy file to OPFS.
+      await navigator.storage
+        .getDirectory()
+        .then((rootDirectoryHandle) =>
+          rootDirectoryHandle.getFileHandle(newFile.name, { create: true })
+        )
+        .then((fileHandle) => fileHandle.createWritable())
+        .then((writable) => writable.write(blob).then(() => writable.close()))
+        .catch((error) =>
+          console.error("Failed to write audio file to OPFS ", error)
+        );
+
       setAudioFileUrl(fileUrl);
     };
 
