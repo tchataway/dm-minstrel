@@ -1,77 +1,149 @@
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react";
 
-const useAtoBLooping = (audioRef: React.RefObject<HTMLMediaElement | null>) => {
-  const [aPoint, setAPoint] = useState<number | undefined>(undefined)
-  const [bPoint, setBPoint] = useState<number | undefined>(undefined)
+const useAtoBLooping = () => {
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [aPoint, setAPoint] = useState<number>(0);
+  const [bPoint, setBPoint] = useState<number | null>(null);
+  const [audioDuration, setAudioDuration] = useState<number>(0);
+  const [audioFileUrl, setAudioFileUrl] = useState<string | undefined>(
+    "string"
+  );
 
-    // Use a ref to store the interval ID across renders
-      const pollAudioRef = useRef<number | null>(null);
-  
-      // Use a ref to store the current bPoint value for the interval to access
-      const aPointRef = useRef<number | undefined>(aPoint);
-      const bPointRef = useRef<number | undefined>(bPoint);
-  
-      useEffect(() => {
-          aPointRef.current = aPoint;
-      }, [aPoint]);
-  
-      
-      // Update the bPoint ref whenever bPoint state changes
-      useEffect(() => {
-          bPointRef.current = bPoint;
-      }, [bPoint]);
-  
-      // The polling logic needs access to current values via refs
-      const tick = () => {
-        if (!audioRef.current) return;
-        if (audioRef.current.paused) return;
-        if (!aPointRef.current) return;
-        if (!bPointRef.current) return;
-  
-        if (audioRef.current.currentTime >= bPointRef.current) {
-          console.log(`Looping back. currentTime is ${audioRef.current.currentTime} and currentBPoint is ${bPointRef.current}`)
-          console.log('Looping back. bPoint:', bPointRef.current);
-          playFromA();
-        }
-      };
-  
-      useEffect(() => {
-          if (!audioRef.current) return;
-  
-          pollAudioRef.current = setInterval(tick, 1);
-  
-          return () => {
-              if (pollAudioRef.current) {
-                  clearInterval(pollAudioRef.current);
-                  pollAudioRef.current = null;
-              }
-          };
-  
-      // The dependency array is empty, so this effect runs once.
-      // The interval uses the refs which are always up-to-date.
-      }, []);
-    
-      const playFromA = () => {
-      if (!aPointRef.current) {
-        console.error('No A point.')
-        return
-      }
-      
-      const audioElement: HTMLMediaElement | null = audioRef.current
-  
-      if (!audioElement) {
-        console.error('PlayFrom failed: could not get reference to audio element.')
-        return
-      }
-      
-      audioElement.currentTime = aPointRef.current
-      audioElement.play()
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const audioBufferRef = useRef<AudioBuffer | null>(null);
+  const currentSourceNodeRef = useRef<AudioBufferSourceNode | null>(null);
+  const loopPointsRef = useRef({ a: 0, b: null as number | null });
+
+  useEffect(() => {
+    const AudioContext =
+      window.AudioContext || (window as any).webkitAudioContext;
+
+    if (AudioContext) {
+      audioContextRef.current = new AudioContext();
+    } else {
+      console.error("Web Audio API is not supported by this browser.");
     }
 
+    return () => {
+      if (
+        audioContextRef.current &&
+        audioContextRef.current.state !== "closed"
+      ) {
+        audioContextRef.current.close();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!audioFileUrl) {
+      return;
+    }
+
+    const loadAndDecodeAudio = async (audioFileUrl: string) => {
+      const audioContext = audioContextRef.current;
+
+      if (!audioContext) {
+        return;
+      }
+
+      await fetch(audioFileUrl)
+        .then((data) => data.arrayBuffer())
+        .then((arrayBuffer) => audioContext.decodeAudioData(arrayBuffer))
+        .then((audioBuffer) => {
+          audioBufferRef.current = audioBuffer;
+          setAudioDuration(audioBuffer.duration);
+          setBPoint(audioBuffer.duration);
+        })
+        .catch((error) => console.error("Failed to decode audio data:", error));
+
+      console.log("Audio buffer loaded successfully.");
+    };
+
+    loadAndDecodeAudio(audioFileUrl);
+  }, [audioFileUrl]);
+
+  const startPreciseLoopSegment = useCallback(
+    (startTime: number, endTime: number) => {
+      const audioContext = audioContextRef.current;
+      const audioBuffer = audioBufferRef.current;
+
+      if (!audioContext || !audioBuffer || endTime <= startTime) {
+        return;
+      }
+
+      if (currentSourceNodeRef.current) {
+        currentSourceNodeRef.current.onended = null;
+
+        try {
+          currentSourceNodeRef.current.stop();
+        } catch (error) {
+          console.error("Failed to stop current source node.", error);
+        }
+
+        currentSourceNodeRef.current = null;
+      }
+
+      const sourceNode = audioContext.createBufferSource();
+      sourceNode.buffer = audioBuffer;
+      sourceNode.connect(audioContext.destination);
+
+      const duration = endTime - startTime;
+      const now = audioContext.currentTime;
+
+      sourceNode.start(now, startTime, duration);
+
+      sourceNode.onended = () => {
+        if (currentSourceNodeRef.current === sourceNode) {
+          console.log(`Looped back from ${endTime} to ${startTime}`);
+          const { a, b } = loopPointsRef.current;
+          if (!a || !b) {
+            return;
+          }
+          startPreciseLoopSegment(a, b);
+        }
+      };
+
+      currentSourceNodeRef.current = sourceNode;
+      setIsPlaying(true);
+    },
+    []
+  );
+
+  useEffect(() => {
+    loopPointsRef.current = { a: aPoint, b: bPoint };
+  }, [aPoint, bPoint]);
+
+  const handlePlayPause = useCallback(() => {
+    if (!audioBufferRef.current) {
+      console.log("No audio loaded.");
+      return;
+    }
+
+    if (audioContextRef.current?.state === "suspended") {
+      console.log("Resuming audio context.");
+      audioContextRef.current.resume();
+    }
+
+    if (currentSourceNodeRef.current) {
+      console.log("Pausing.");
+      currentSourceNodeRef.current.stop();
+      currentSourceNodeRef.current = null;
+      setIsPlaying(false);
+    } else {
+      const endTime = bPoint ?? audioDuration;
+      console.log("Playing.");
+      startPreciseLoopSegment(0, endTime);
+    }
+  }, [aPoint, bPoint, startPreciseLoopSegment]);
+
   return {
+    isPlaying,
+    currentSourceNodeRef,
+    handlePlayPause,
+    setAudioFileUrl,
     setAPoint,
     setBPoint,
-  }
-}
+  };
+};
 
-export default useAtoBLooping
+export default useAtoBLooping;
