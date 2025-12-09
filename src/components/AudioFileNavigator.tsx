@@ -1,34 +1,34 @@
-import { useEffect, useState } from "react";
-import type { FileData } from "./AudioFileItem";
-import AudioFileItem from "./AudioFileItem";
+import { useEffect, useState } from 'react'
+import type { FileData } from './AudioFileItem'
+import AudioFileItem from './AudioFileItem'
 
 const AudioFileNavigator = () => {
-  const [audioFiles, setAudioFiles] = useState<FileData[]>([]);
+  const [audioFiles, setAudioFiles] = useState<FileData[]>([])
 
   useEffect(() => {
     const loadFilesFromOpfs = async () => {
-      const opfsFiles: FileData[] = [];
+      const opfsFiles: FileData[] = []
       navigator.storage.getDirectory().then(async (rootDirectory) => {
         for await (const file of (rootDirectory as any).values()) {
           opfsFiles.push({
             filename: (file as FileSystemFileHandle).name,
-          });
+          })
         }
 
-        setAudioFiles(opfsFiles);
-      });
-    };
+        setAudioFiles(opfsFiles)
+      })
+    }
 
-    loadFilesFromOpfs();
-  }, []);
+    loadFilesFromOpfs()
+  }, [])
 
   return (
-    <div className="audioFileNavigator">
+    <div className='audioFileNavigator'>
       {audioFiles.map((audioFile, index) => (
         <AudioFileItem key={index} fileData={audioFile} />
       ))}
     </div>
-  );
-};
+  )
+}
 
-export default AudioFileNavigator;
+export default AudioFileNavigator
