@@ -139,12 +139,11 @@ const useAtoBLooping = () => {
 
       sourceNode.onended = () => {
         if (currentSourceNodeRef.current === sourceNode) {
-          const { a, b } = loopPointsRef.current;
-          if (!a || !b) {
-            return;
-          }
-          console.log(`Looping back from ${b} to ${a}`);
-          startPreciseLoopSegment(a, b);
+          const { a, b } = loopPointsRef.current
+          const newStartTime = a ?? startTime
+          const newEndTime = b ?? endTime
+          console.log(`Looping back from ${newEndTime} to ${newStartTime}`)
+          startPreciseLoopSegment(newStartTime, newEndTime)
         }
       };
 
