@@ -106,7 +106,20 @@ const useAtoBLooping = () => {
       const audioContext = audioContextRef.current
       const audioBuffer = audioBufferRef.current
 
-      if (!audioContext || !audioBuffer || endTime <= startTime) {
+      if (!audioContext) {
+        console.log('Cannot play segment. No audio context.')
+        return
+      }
+
+      if (!audioBuffer) {
+        console.log('Cannot play segment. No audio buffer.')
+        return
+      }
+
+      if (endTime <= startTime) {
+        console.log('Cannot play segment. Endtime <= startTime.')
+        console.log('startTime', startTime)
+        console.log('endTime', endTime)
         return
       }
 
@@ -173,7 +186,7 @@ const useAtoBLooping = () => {
       console.log('Playing from start. endTime:', endTime)
       startPreciseLoopSegment(0, endTime)
     }
-  }, [aPoint, bPoint, startPreciseLoopSegment])
+  }, [aPoint, bPoint, audioDuration, startPreciseLoopSegment])
 
   return {
     isPlaying,
