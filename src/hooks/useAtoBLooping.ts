@@ -76,7 +76,7 @@ const useAtoBLooping = () => {
 
     localStorage.setItem(
       'dmMinstrel_timestampCache',
-      JSON.stringify(timestampCache)
+      JSON.stringify(timestampCache),
     )
   }
 
@@ -157,7 +157,7 @@ const useAtoBLooping = () => {
       currentSourceNodeRef.current = sourceNode
       setIsPlaying(true)
     },
-    []
+    [],
   )
 
   useEffect(() => {
