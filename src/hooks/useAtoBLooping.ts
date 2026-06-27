@@ -6,6 +6,7 @@ const useAtoBLooping = () => {
   const [bPoint, setBPoint] = useState<number | null>(null)
   const [audioDuration, setAudioDuration] = useState<number>(0)
   const [audioFileUrl, setAudioFileUrl] = useState<string | undefined>('string')
+  const [isBuffering, setIsBuffering] = useState(false)
 
   const audioContextRef = useRef<AudioContext | null>(null)
   const audioBufferRef = useRef<AudioBuffer | null>(null)
@@ -44,17 +45,20 @@ const useAtoBLooping = () => {
         return
       }
 
-      // TODO: Set loading flag in state.
+      setIsBuffering(true)
       await fetch(audioFileUrl)
         .then((data) => data.arrayBuffer())
         .then((arrayBuffer) => audioContext.decodeAudioData(arrayBuffer))
         .then((audioBuffer) => {
           audioBufferRef.current = audioBuffer
           setAudioDuration(audioBuffer.duration)
+          console.log('Audio buffer loaded successfully.')
         })
-        .catch((error) => console.error('Failed to decode audio data:', error))
+        .catch((error) => {
+          console.error('Failed to decode audio data:', error)
+        })
 
-      console.log('Audio buffer loaded successfully.')
+      setIsBuffering(false)
     }
 
     loadAndDecodeAudio(audioFileUrl)
@@ -97,7 +101,7 @@ const useAtoBLooping = () => {
 
     localStorage.setItem(
       'dmMinstrel_timestampCache',
-      JSON.stringify(timestampCache)
+      JSON.stringify(timestampCache),
     )
   }
 
@@ -192,6 +196,7 @@ const useAtoBLooping = () => {
     isPlaying,
     currentSourceNodeRef,
     currentAudioDuration: audioDuration,
+    isBuffering,
     handlePlayPause,
     setAudioFileUrl,
     updateAPoint,

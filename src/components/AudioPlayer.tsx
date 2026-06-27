@@ -7,21 +7,18 @@ const AudioPlayer = () => {
   const aPointInputRef = useRef<HTMLInputElement | null>(null)
   const bPointInputRef = useRef<HTMLInputElement | null>(null)
   const [audioFilename, setAudioFilename] = useState<string | undefined>()
-  /* const [audioFilePath, setAudioFilePath] = useState<string | undefined>(
-    undefined
-  ); */
   const {
     isPlaying,
     currentAudioDuration,
+    isBuffering,
     handlePlayPause,
     updateAPoint,
     updateBPoint,
     setAudioFileUrl,
   } = useAtoBLooping()
   const { audioFilePath } = useAudioFileContext()
-  const [seekPoint, setSeekPoint] = useState<number | undefined>(undefined)
 
-  interface TimestampsForFile {
+  interface FileData {
     aPoint?: number
     bPoint?: number
   }
@@ -62,8 +59,7 @@ const AudioPlayer = () => {
 
     const timestampCache = JSON.parse(timestampCacheText)
 
-    const timestampsForFile: TimestampsForFile | undefined =
-      timestampCache[filename]
+    const timestampsForFile: FileData | undefined = timestampCache[filename]
 
     if (!timestampsForFile) {
       return
@@ -74,14 +70,14 @@ const AudioPlayer = () => {
     // Update looping and localStorage.
     updateAPoint(
       timestampsForFile.aPoint === undefined ? 0 : timestampsForFile.aPoint,
-      filename
+      filename,
     )
     console.log('timestampsForFile.bPoint', timestampsForFile.bPoint)
     updateBPoint(
       timestampsForFile.bPoint === undefined
         ? currentAudioDuration
         : timestampsForFile.bPoint,
-      filename
+      filename,
     )
 
     if (!aPointInputRef.current || !bPointInputRef.current) {
@@ -91,19 +87,19 @@ const AudioPlayer = () => {
     // Update UI.
     if (timestampsForFile.aPoint !== undefined) {
       aPointInputRef.current.value = secondsToTimestamp(
-        timestampsForFile.aPoint
+        timestampsForFile.aPoint,
       )
     }
 
     if (timestampsForFile.bPoint !== undefined) {
       bPointInputRef.current.value = secondsToTimestamp(
-        timestampsForFile.bPoint
+        timestampsForFile.bPoint,
       )
     }
   }
 
   const handleAudioFileInputChange = async (
-    e: React.ChangeEvent<HTMLInputElement>
+    e: React.ChangeEvent<HTMLInputElement>,
   ) => {
     if (!e.target.files || e.target.files.length === 0) {
       return
@@ -132,12 +128,12 @@ const AudioPlayer = () => {
       await navigator.storage
         .getDirectory()
         .then((rootDirectoryHandle) =>
-          rootDirectoryHandle.getFileHandle(newFile.name, { create: true })
+          rootDirectoryHandle.getFileHandle(newFile.name, { create: true }),
         )
         .then((fileHandle) => fileHandle.createWritable())
         .then((writable) => writable.write(blob).then(() => writable.close()))
         .catch((error) =>
-          console.error('Failed to write audio file to OPFS ', error)
+          console.error('Failed to write audio file to OPFS ', error),
         )
 
       setAudioFileUrl(fileUrl)
@@ -183,8 +179,16 @@ const AudioPlayer = () => {
   // TODO: Implement seek, current time tracking,
   // and pause/resume.
 
+  let playButtonText = 'Loading'
+
+  if (isBuffering) {
+    playButtonText = 'Buffering...'
+  } else {
+    playButtonText = isPlaying ? 'Stop' : 'Play & Loop'
+  }
+
   return (
-    <>
+    <div style={{ marginTop: '2rem' }}>
       <div>
         <input
           type='file'
@@ -214,10 +218,10 @@ const AudioPlayer = () => {
           onChange={handleBChanged}
         />
       </div>
-      <button onClick={handlePlayPause}>
-        {isPlaying ? 'Pause' : 'Play & Loop'}
+      <button onClick={handlePlayPause} disabled={isBuffering}>
+        {playButtonText}
       </button>
-    </>
+    </div>
   )
 }
 
